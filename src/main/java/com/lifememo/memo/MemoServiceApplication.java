@@ -1,0 +1,14 @@
+package com.lifememo.memo;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
+
+@SpringBootApplication(exclude = {UserDetailsServiceAutoConfiguration.class})
+public class MemoServiceApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(MemoServiceApplication.class, args);
+	}
+
+}

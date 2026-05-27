@@ -1,0 +1,38 @@
+replicaCount: 1
+deploymentStrategy: Recreate
+
+image:
+  pullPolicy: Always
+  pullSecret: ghcr-pull-secret
+
+postgresql:
+  enabled: false
+
+db:
+  host: ""   # set at deploy time: --set db.host=<managed-postgres-host>
+  port: 25060
+  name: memo_db
+  user: memo_user
+  # password: injected at deploy time via --set db.password=<value>
+
+ingress:
+  enabled: true
+  host: api.lifememo.org
+
+springdoc:
+  swaggerUiEnabled: false
+
+hpa:
+  enabled: false
+
+probes:
+  livenessInitialDelaySeconds: 90
+  readinessInitialDelaySeconds: 85
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

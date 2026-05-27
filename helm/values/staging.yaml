@@ -1,0 +1,35 @@
+replicaCount: 1
+
+image:
+  pullPolicy: Always
+
+postgresql:
+  enabled: false
+
+db:
+  host: ""   # set at deploy time: --set db.host=<managed-postgres-host>
+  port: 5432
+  name: memo_db
+  user: memo_user
+  # password: injected at deploy time via --set db.password=<value>
+
+ingress:
+  enabled: true
+  host: staging.lifememo.org
+
+springdoc:
+  swaggerUiEnabled: true
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

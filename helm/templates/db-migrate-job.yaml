@@ -1,0 +1,60 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "memo-service.fullname" . }}-db-migrate
+  labels:
+    {{- include "memo-service.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-1"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "memo-service.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: db-migrate
+    spec:
+      restartPolicy: Never
+      {{- if .Values.image.pullSecret }}
+      imagePullSecrets:
+        - name: {{ .Values.image.pullSecret }}
+      {{- end }}
+      containers:
+        - name: db-migrate
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Runs Spring Boot with no web server — Liquibase executes on startup then exits cleanly.
+          env:
+            - name: SPRING_MAIN_WEB_APPLICATION_TYPE
+              value: none
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "memo-service.fullname" . }}-config
+                  key: db.host
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "memo-service.fullname" . }}-config
+                  key: db.port
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "memo-service.fullname" . }}-config
+                  key: db.name
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "memo-service.fullname" . }}-config
+                  key: db.user
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "memo-service.fullname" . }}-secret
+                  key: db.password
+            # JWT public key not needed for migrations; supply empty value to satisfy config binding.
+            - name: JWT_PUBLIC_KEY
+              value: ""

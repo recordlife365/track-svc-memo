@@ -1,0 +1,21 @@
+ingress:
+  enabled: false
+
+postgresql:
+  enabled: true   # deploys a postgres pod; db.host is auto-resolved
+
+db:
+  name: memo_db
+  user: memo_user
+  password: memo_pass
+
+springdoc:
+  swaggerUiEnabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

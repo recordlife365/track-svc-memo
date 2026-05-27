@@ -1,0 +1,56 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/recordlife365/memo-service
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+service:
+  type: ClusterIP
+  port: 8082
+
+# -- Set enabled: true to deploy a PostgreSQL pod inside the cluster (docker-desktop only).
+# -- When false, db.host must point to an external managed PostgreSQL instance.
+postgresql:
+  enabled: false
+  image: postgres:16-alpine
+  database: memo_db
+  user: memo_user
+  password: memo_pass
+  storageSize: 1Gi
+
+db:
+  # Ignored when postgresql.enabled=true — host is auto-resolved to the in-cluster service.
+  host: ""
+  port: 5432
+  name: memo_db
+  user: memo_user
+  # Injected via Secret. Pass at deploy time: --set db.password=<value>
+  password: ""
+
+jwt:
+  # RS256 public key in Base64 DER format — must match the auth service's private key.
+  # In dev the service auto-generates a throwaway pair when this is empty.
+  # In staging/prod pass via --set or a pre-created Secret.
+  publicKey: ""
+
+springdoc:
+  swaggerUiEnabled: true
+
+ingress:
+  enabled: false
+  host: ""
+
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
