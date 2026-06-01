@@ -1,0 +1,125 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# GITHUB_TOKEN needs write:packages to push to GHCR
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+
+  # ── 1. Build & Test ────────────────────────────────────────────────────────
+  build-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: Build
+        run: ./gradlew build -x test --no-daemon
+
+      - name: Test
+        run: ./gradlew test --no-daemon
+        # Testcontainers spins up a real PostgreSQL container — Docker is available on ubuntu-latest runners.
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+
+  # ── 2. Build & Push Docker image to GHCR ──────────────────────────────────
+  docker-push:
+    name: Docker Build & Push
+    needs: build-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: git-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/memo-service:git-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/memo-service:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/memo-service:git-${{ github.sha }}
+          format: table
+          exit-code: '1'
+          severity: CRITICAL
+
+  # ── 3. Deploy → Production (manual approval required) ─────────────────────
+  deploy-production:
+    name: Deploy to Production
+    needs: docker-push
+    runs-on: ubuntu-latest
+    environment: production        # configure required reviewers in GitHub → Environments
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: Configure kubectl
+        run: |
+          echo "${{ secrets.KUBECONFIG }}" | base64 -d > kubeconfig.yaml
+          echo "KUBECONFIG=$PWD/kubeconfig.yaml" >> $GITHUB_ENV
+
+      - name: Create GHCR pull secret
+        run: |
+          kubectl create secret docker-registry ghcr-pull-secret \
+            --namespace memo \
+            --docker-server=ghcr.io \
+            --docker-username=${{ github.actor }} \
+            --docker-password=${{ secrets.GITHUB_TOKEN }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Helm deploy
+        run: |
+          helm upgrade --install memo-service ./helm \
+            --namespace memo \
+            --create-namespace \
+            -f ./helm/values/production.yaml \
+            --set image.tag=git-${{ github.sha }} \
+            --set db.host=${{ secrets.DB_HOST }} \
+            --set db.password=${{ secrets.DB_PASSWORD }} \
+            --set jwt.publicKey=${{ secrets.JWT_PUBLIC_KEY }} \
+            --wait \
+            --timeout=5m

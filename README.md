@@ -69,7 +69,7 @@ No global Gradle installation needed — the `./gradlew` wrapper downloads Gradl
 
 Data is lost on restart. Liquibase migrations still run so the schema is always up to date.
 
-### Production mode — PostgreSQL via Docker
+### Local dev — PostgreSQL database
 
 ```bash
 # Start PostgreSQL (mapped to port 5433 to avoid conflict with auth service)
@@ -99,6 +99,41 @@ export JWT_PUBLIC_KEY="<Base64 DER from auth service log>"
 ```
 
 If `JWT_PUBLIC_KEY` is not set, a throwaway key pair is auto-generated and both keys are logged. Tokens signed by the Auth Service will be **rejected** in this mode — use the throwaway private key to generate test tokens.
+
+---
+
+## Docker Compose
+
+`docker-compose.yml` runs a single PostgreSQL 16 (Alpine) container for local development and integration testing.
+
+| Setting | Value |
+|---------|-------|
+| Image | `postgres:16-alpine` |
+| Database | `memo_db` |
+| User / Password | `memo_user` / `memo_pass` |
+| Host port | **5433** (mapped to container port 5432) |
+| Data volume | `memo_postgres_data` (named, persists across restarts) |
+
+Port 5433 is intentional — the Auth Service uses 5432, so this avoids a conflict when both services run locally at the same time.
+
+### Common commands
+
+```bash
+# Start PostgreSQL in the background
+docker compose up -d
+
+# Tail logs
+docker compose logs -f postgres
+
+# Stop (data is preserved in the named volume)
+docker compose down
+
+# Stop and wipe all data (full reset)
+docker compose down -v
+
+# Check container health
+docker compose ps
+```
 
 ---
 
