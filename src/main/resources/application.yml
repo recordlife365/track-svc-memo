@@ -6,6 +6,10 @@ spring:
     username: ${DB_USER:memo_user}
     password: ${DB_PASSWORD:memo_pass}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 3    # was 10 by default
+      minimum-idle: 1         # don't keep many idle connections
+      idle-timeout: 30000     # close idle connections after 30s
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
